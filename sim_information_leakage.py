@@ -131,14 +131,14 @@ def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, 
 # ========================= SIMULATION PARAMETERS =============================
 # =============================================================================
 
-NDim = 4
+NDim = 4 #dimension of the qudits
 
-TRoundtrip = 4 # tau. Time it takes for the pulses to go from the IM back to the IM again in units of pulse period
+TRoundtrip = 4 # normalized roundtrip delay. Time it takes for the pulses to go from the IM back to the IM again in units of pulse period
 
 PeriodQudit = 28e-9 #Period of a single NDim-bit
 SamplesQudit = int(PeriodQudit * FSAMP) # Number of signal samples corresponding to a single NDim-bit
 
-Initial_Key_Size = 1 #Smallest number of key size considered
+Initial_Key_Size = 1 #Smallest number of key size considered (included)
 Final_Key_Size = 3 #Largest number of key size considered (excluded)
 
 SinglePassDiscernibility = False
@@ -180,4 +180,5 @@ print("Average Predictions: ", AveragePredictions)
     
     
     
+
 
