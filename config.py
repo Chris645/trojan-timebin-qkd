@@ -25,7 +25,17 @@ FSAMP = 5e9  # Hz. Sampling frequency
 DISCRETIZATION_NS = 1 / FSAMP * 1e9  # ns. Time discretization
 VERTICAL_RESOLUTION = 8  # bits
 INTERNAL_NOISE_STD = 1e-3
+VOLTS_PER_DIVISION = 1e-3 # mV/div
+
+# --- SIGNAL SNR @ OSCILLOSCOPE ---
+SNR = 6.5 # Minimum Number Of Standard Deviations Of The Oscilloscope's Noise Floor Above Which A Signal Must Reach For Eve To Consider It Detectable
+
+# --- OSCILLOSCOPE ERRORS ---
+VOLTAGE_RESOLUTION = (VOLTS_PER_DIVISION*VERTICAL_RESOLUTION)/(2**VERTICAL_RESOLUTION)
+QUANTIZATION_STD = VOLTAGE_RESOLUTION/np.sqrt(12)
+VOLTAGE_ERROR = np.sqrt(QUANTIZATION_STD**2 + INTERNAL_NOISE_STD**2)
     
+
 
 
 
