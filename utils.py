@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.signal import savgol_filter
 
 def get_correlation_parameters(TRoundtrip, NDim):
     """
@@ -65,3 +64,4 @@ def find_baseline(pattern, percentile = 10, single = True):
 
 #=============================================================
 #=============================================================
+
