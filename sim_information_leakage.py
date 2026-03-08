@@ -1,4 +1,10 @@
-from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER #, DISCRETIZATION, FSAMP
+# =============================================================================
+# Simulates the information leakage for the input experimental parameters and 
+# saves the results in a pkl file. Please define the normalized round-trip delay,
+# the dimension of the qubits (2 or 4) and the key sizes below
+# =============================================================================
+
+from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER
 import numpy as np
 from sim import sim
 from prediction import prediction
@@ -16,151 +22,209 @@ def simulate_and_predict(args):
     sequence = raw_sequence + list(added_sequence)
     QuditsInSeq = len(sequence)
 
-    bit_string, bits_dictionary = sim(QuditsInSeq, TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit * 1e9,
-                                      IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, sequence, NDim)
+    bit_string, bits_dictionary = sim(
+        QuditsInSeq,
+        TRoundtrip,
+        VPI_IM,
+        VPP_IM,
+        VBIAS_IM,
+        ER,
+        PeriodQudit * 1e9,
+        IL_IM,
+        PHI_IM,
+        DISCRETIZATION,
+        LASER_POWER,
+        input_bitstr=sequence,
+        NDim=NDim
+    )
 
-    OpticalSignal = np.empty(int((PeriodQudit * 1e9*KeySize)/DISCRETIZATION))
+    OpticalSignal = np.empty(int((PeriodQudit * 1e9 * KeySize) / DISCRETIZATION))
+
     for bits in range(KeySize):
-        OpticalSignal[bits*SamplesQudit:(bits+1)*SamplesQudit] = np.array(bits_dictionary[bits].get_power())
+        OpticalSignal[
+            bits * SamplesQudit:(bits + 1) * SamplesQudit
+        ] = np.array(bits_dictionary[bits].get_power())
 
     CorrectComplexPredictions, _, _ = PD.predict(
         OpticalSignal, raw_sequence, KeySize,
         AllowErrorCorrection=False, CorrectionDegree=1,
-        ForcePrediction=False, AllowMistakes=False)
+        ForcePrediction=False, AllowMistakes=False
+    )
 
     if CorrectComplexPredictions is None:
         raise ValueError("Could not find key")
+
     return CorrectComplexPredictions
 
 
-def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
-                                IL_IM,PHI_IM,DISCRETIZATION, LASER_POWER, SinglePassDiscernibility, Initial_Key_Size,
-                                Final_Key_Size):
-    
+def expected_value_for_key_size(
+    NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
+    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, SinglePassDiscernibility,
+    Initial_Key_Size, Final_Key_Size
+):
+
     # =============================================================================
     # ============================ MEMORY ALLOCATION =============================
     # =============================================================================
-    NQuditInfluence, NQuditSkip =  get_correlation_parameters(TRoundtrip, NDim) # Correlation parameters
-    
-    pattern = {} #Saves pattern for all possible NDim-bit string configuration
-    SimulatedOpticalPulses = np.empty([NDim**NQuditInfluence,SamplesQudit])
-    
-    PossibleQuditValues = [i for i in range(0,NDim)]
-    print("PossibleQuditValues = ",PossibleQuditValues)
-    seqs = list(it.product(PossibleQuditValues,repeat = NQuditInfluence)) # All different NDim-bit sequences that may lead to different patterns
+    NQuditInfluence, NQuditSkip = get_correlation_parameters(TRoundtrip, NDim)
+
+    pattern = {}
+    SimulatedOpticalPulses = np.empty([NDim ** NQuditInfluence, SamplesQudit])
+
+    PossibleQuditValues = [i for i in range(0, NDim)]
+    print("PossibleQuditValues = ", PossibleQuditValues)
+
+    seqs = list(it.product(PossibleQuditValues, repeat=NQuditInfluence))
     Nseqs = len(seqs)
-    
+
     if SinglePassDiscernibility:
-        ER = 8  # The ER values corresponding to different backreflections apply to the experimental parameters of the setup in the article. If those have been changed, please update these accordigly
+        ER = 8
     else:
         ER = 30
 
     # =============================================================================
-    # ============================== SIMULATION  ==================================
+    # ============================== SIMULATION ==================================
     # =============================================================================
-        
     for j in range(Nseqs):
         seqlist = list(seqs[j])
-        
-        #Inserting skipped NDim-bits next to the NDim-bit being analysed
         for h in range(NQuditSkip):
-            seqlist.insert(h+1,0)
-            
+            seqlist.insert(h + 1, 0)
+
         QuditsInSeq = NQuditInfluence + NQuditSkip
-        bit_string, bit_dictionary = sim(QuditsInSeq,TRoundtrip,VPI_IM,VPP_IM,VBIAS_IM,ER,PeriodQudit * 1e9,
-                                          IL_IM,PHI_IM,DISCRETIZATION,LASER_POWER,seqlist,NDim)
-        
+
+        bit_string, bit_dictionary = sim(
+            QuditsInSeq,
+            TRoundtrip,
+            VPI_IM,
+            VPP_IM,
+            VBIAS_IM,
+            ER,
+            PeriodQudit * 1e9,
+            IL_IM,
+            PHI_IM,
+            DISCRETIZATION,
+            LASER_POWER,
+            input_bitstr=seqlist,
+            NDim=NDim
+        )
+
         if bit_string != seqlist:
             raise ValueError("Simulation Error - Input bit string differs from output bit string")
-            
+
         pattern[seqs[j]] = np.array(bit_dictionary[0].get_power())
 
     if len(pattern.values()) != NDim ** NQuditInfluence:
         print("Retrieving wrong pattern for ER ", ER)
     else:
         SimulatedOpticalPulses[:] = np.array(list(pattern.values()))
-        
+
     if SinglePassDiscernibility:
-        ResolutionThreshold = find_baseline(pattern, percentile = 10)
+        ResolutionThreshold = find_baseline(pattern, percentile=10)
     else:
-        ResolutionThreshold =  0.0014 #find_baseline(pattern, percentile = 10)
-        
-    PD = prediction(NDim, SimulatedOpticalPulses, ResolutionThreshold, seqs, NQuditInfluence, NQuditSkip, SamplesQudit)
-    print("-> Number of distinguishible optical patterns = ",len(PD.get_same_pattern_dictionary()))
+        ResolutionThreshold = 0.0014
+
+    PD = prediction(
+        NDim,
+        SimulatedOpticalPulses,
+        ResolutionThreshold,
+        seqs,
+        NQuditInfluence,
+        NQuditSkip,
+        SamplesQudit
+    )
+
+    print("-> Number of distinguishible optical patterns = ", len(PD.get_same_pattern_dictionary()))
 
     # =============================================================================
-    # ================== PREDICTING SIMULATED OPTICAL SIGNALS  ====================
+    # ================== PREDICTING SIMULATED OPTICAL SIGNALS ====================
     # =============================================================================
-    AveragePredictions = {} #Will store average prediction for each key size
-    
-    
+
+    AveragePredictions = {}
+
     for i in range(Initial_Key_Size, Final_Key_Size):
         KeySize = i
         PossibleSequences = list(it.product(PossibleQuditValues, repeat=KeySize))
+
         N_AddedSequences = NQuditInfluence - 1 + NQuditSkip
-        
         all_added_sequences = list(it.product(PossibleQuditValues, repeat=N_AddedSequences))
+
         TotalPrediction_KeySize = len(PossibleSequences) * len(all_added_sequences)
+
         print(f"Key size {KeySize} - predicting {TotalPrediction_KeySize} optical pulses.")
-    
-        # Build list of tasks
         args_list = []
+
         for combination in PossibleSequences:
             for added_sequence in all_added_sequences:
+
                 args_list.append((
                     list(combination), added_sequence,
                     TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit,
-                    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, NDim, KeySize, SamplesQudit, PD
+                    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER,
+                    NDim, KeySize, SamplesQudit, PD
                 ))
-    
-        # Parallel execution
+
         with Pool(cpu_count()) as pool:
             results = list(tqdm(pool.imap_unordered(simulate_and_predict, args_list), total=len(args_list)))
-    
+
         Predictions_KeySize = sum(results)
-    
+
         AveragePredictions[KeySize] = Predictions_KeySize / (TotalPrediction_KeySize * KeySize)
-        print("Average Prediction Probability = ",AveragePredictions[KeySize])
-        
+
+        print("Average Prediction Probability = ", AveragePredictions[KeySize])
+
     return AveragePredictions
+
 
 # -----------------------------------------------------------------------------
 # Main script entry point
 # -----------------------------------------------------------------------------
+
 if __name__ == "__main__":
     NDim = 4
-    TRoundtrip_i = 1 # time it takes for pulses to return to IM, in units of pulse period
-    TRoundtrip_f = 8.5 # time it takes for pulses to return to IM, in units of pulse period
-    
+    TRoundtrip_i = 1
+    TRoundtrip_f = 8.5
+
     DISCRETIZATION = 1
     PeriodQudit = 28e-9
-    SamplesQudit = int(PeriodQudit * 1e9/ DISCRETIZATION)
-    
+    SamplesQudit = int(PeriodQudit * 1e9 / DISCRETIZATION)
+
     Initial_Key_Size = 1
-    Final_Key_Size = 8  # if you only want size 7, set Final=8 (because range is exclusive at the end)
-    HighExtinctionRatio = True #choose which type of back-reflections Eve is capable of detecting 
-    
+    Final_Key_Size = 8
+
+    HighExtinctionRatio = True
+
     t = TRoundtrip_i
+
     while t < TRoundtrip_f:
-        print("Calculating average prediction values for nu = ",t)
-    
+
+        print("Calculating average prediction values for nu = ", t)
+
         AveragePredictions = expected_value_for_key_size(
-            NDim, t, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
-            IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, SinglePassDiscernibility,
-            Initial_Key_Size, Final_Key_Size
+            NDim,
+            t,
+            SamplesQudit,
+            VPI_IM,
+            VPP_IM,
+            VBIAS_IM,
+            PeriodQudit,
+            IL_IM,
+            PHI_IM,
+            DISCRETIZATION,
+            LASER_POWER,
+            HighExtinctionRatio,
+            Initial_Key_Size,
+            Final_Key_Size
         )
 
         print("\nDone! Average predictions per key size:")
         print(AveragePredictions)
-    
-        with open("AveragePredictions_SP_nu="+str(t)+".pkl", "wb") as f:
+
+        with open("AveragePredictions_SP_nu=" + str(t) + ".pkl", "wb") as f:
             pickle.dump(AveragePredictions, f)
 
         print("Saved AveragePredictions to AveragePredictions.pkl")
-        
-        t+=0.5
 
-
+        t += 0.5
 
             
               
@@ -190,6 +254,7 @@ if __name__ == "__main__":
     
     
     
+
 
 
 
