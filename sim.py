@@ -2,7 +2,7 @@ from sim_classes import event
 from sim_classes import qudit
 from sim_classes import cap
 from sim_classes import IM
-from config import CONVERSION_GAIN, IL_CIRC
+from config import CONVERSION_GAIN, IL_CIRC, LOSSATINSERTION, REFLECTIONLOSS
 import random
 
 
@@ -32,7 +32,6 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
     Ncb = 0
     
     period = T/NDim #T is the bit period, whilst period is the pulse period
-    LossReflection = 2*IL_CIRC #dB. Insertion loss of the system since exiting the IM until re-entering
     
     while Ncb<N_bits:
         
@@ -41,8 +40,9 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
             # print("T = ",cT,"  Emit Bit")
             
             c.addE(event(cT + T,"Emit Bit",-1))
-            
-            b = qudit(T,discretization,cT,laser_power)
+
+            power_inserted = laser_power**10**(-LOSSATINSERTION/10)
+            b = qudit(T,discretization,cT,power_inserted)
 
             c.addE(event(cT, 'First Enter IM',b))
                 
@@ -68,7 +68,7 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
             
             # Attenuation due to reflection 
             OP_BeforeReflection = cB.get_power()
-            OP_AfterReflection = [i*10**(-LossReflection/10) for i in OP_BeforeReflection]
+            OP_AfterReflection = [i*10**(-REFLECTIONLOSS/10) for i in OP_BeforeReflection]
             cB.set_power(OP_AfterReflection)
             
             # Insertion loss of the Intensity Modulator
@@ -92,6 +92,7 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
         c.delE()
     
     return bit_string, bits_dictionary
+
 
 
           
