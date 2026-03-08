@@ -82,7 +82,8 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
         elif kE == "Detect":
             # Amply Conversion from detector into an electrical pulse
             OP_BeforeConversion = cB.get_power()
-            OP_inVolts = [i*CONVERSION_GAIN for i in OP_BeforeConversion]
+            OP_AfterOtherLosses = [i*10**(-OTHERLOSS/10) for i in OP_BeforeConversion]
+            OP_inVolts = [i*CONVERSION_GAIN for i in OP_AfterOtherLosses]
             cB.set_power(OP_inVolts)
             
         ce = c.nextE()
@@ -96,4 +97,5 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
 
 
           
+
 
