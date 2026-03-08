@@ -8,8 +8,9 @@ CONVERSION_GAIN = 19  #V/W. Conversion Gain of the photoreceiver
 LASER_POWER = 20e-3 #W. Probe light initial power.
 
 # ---LOSSES---
-LOSSATINSERTION = 4 #dB. 
-REFLECTIONLOSS = 8 #dB.
+LOSSATINSERTION = 4 #dB. Loss at the insertion of the probe-light in the setup.
+REFLECTIONLOSS = 8 #dB. Loss at the reflection point.
+OTHERLOSS = 0 #dB. Other possible losses occuring in the setup, i.e. VOA.
 
 # ---IM VALUES------
 IL_IM = 3.5 #dB. 
@@ -26,6 +27,7 @@ INTERNAL_NOISE_STD = 1e-3
 
 
     
+
 
 
 
