@@ -4,7 +4,7 @@
 # the dimension of the qubits (2 or 4) and the key sizes below
 # =============================================================================
 
-from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT_INSERTION, REFLECTION_LOSS, OTHER_LOSS
+from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT_INSERTION, REFLECTION_LOSS, OTHER_LOSS, VOLTAGE_ERROR, SNR
 import numpy as np
 from sim import sim
 from prediction import prediction
@@ -78,12 +78,13 @@ def expected_value_for_key_size(
     Nseqs = len(seqs)
 
     TOTAL_LOSS = LOSS_AT_INSERTION + REFLECTION_LOSS + OTHER_LOSS + 2*IL_IM
-    
-    if SinglePassDiscernibility:
-        ER = 8
-    else:
-        ER = 30
+    ER_HighER = ER_bckr_type2(LASER_POWER, TOTAL_LOSS, VOLTAGE_ERROR, SNR)
 
+    if HighExtinctionRatio:
+        ER = ER_HigherER + 1 #increase 1dB to be comfortably above the separation line
+    else:
+        ER = ER_HigherR - 1 #dencrease 1dB to be comfortably below the separation line
+    
     # =============================================================================
     # ============================== SIMULATION ==================================
     # =============================================================================
@@ -256,6 +257,7 @@ if __name__ == "__main__":
     
     
     
+
 
 
 
