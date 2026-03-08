@@ -2,7 +2,7 @@ from sim_classes import event
 from sim_classes import qudit
 from sim_classes import cap
 from sim_classes import IM
-from config import CONVERSION_GAIN, IL_CIRC, LOSSATINSERTION, REFLECTIONLOSS
+from config import CONVERSION_GAIN, LOSSATINSERTION, REFLECTIONLOSS
 import random
 
 
@@ -96,3 +96,4 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
 
 
           
+
