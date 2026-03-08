@@ -17,7 +17,7 @@ def simulate_and_predict(args):
     QuditsInSeq = len(sequence)
 
     bit_string, bits_dictionary = sim(QuditsInSeq, TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit * 1e9,
-                                      IL_IM, PHI_IM, DISCRETIZATION, 0, LASER_POWER, sequence, NDim)
+                                      IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, sequence, NDim)
 
     OpticalSignal = np.empty(int((PeriodQudit * 1e9*KeySize)/DISCRETIZATION))
     for bits in range(KeySize):
@@ -68,7 +68,7 @@ def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, 
             
         QuditsInSeq = NQuditInfluence + NQuditSkip
         bit_string, bit_dictionary = sim(QuditsInSeq,TRoundtrip,VPI_IM,VPP_IM,VBIAS_IM,ER,PeriodQudit * 1e9,
-                                          IL_IM,PHI_IM,DISCRETIZATION,0,LASER_POWER,seqlist,NDim)
+                                          IL_IM,PHI_IM,DISCRETIZATION,LASER_POWER,seqlist,NDim)
         
         if bit_string != seqlist:
             raise ValueError("Simulation Error - Input bit string differs from output bit string")
@@ -190,6 +190,7 @@ if __name__ == "__main__":
     
     
     
+
 
 
 
