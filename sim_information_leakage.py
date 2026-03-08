@@ -1,21 +1,42 @@
-from config import FSAMP, VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, DISCRETIZATION, LASER_POWER, CONVERSION_GAIN, VERTICAL_RESOLUTION, INTERNAL_NOISE_STD, IL_CIRC
+from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER #, DISCRETIZATION, FSAMP
 import numpy as np
 from sim import sim
 from prediction import prediction
-from dataanalysis_characterizingIM import ER_Dictionary, NoiseFloor_Dictionary
 from utils import get_correlation_parameters, find_baseline
 import itertools as it
+from multiprocessing import Pool, cpu_count
+from tqdm import tqdm
+import pickle
+
+
+def simulate_and_predict(args):
+    (raw_sequence, added_sequence, TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit, 
+     IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, NDim, KeySize, SamplesQudit, PD) = args
+
+    sequence = raw_sequence + list(added_sequence)
+    QuditsInSeq = len(sequence)
+
+    bit_string, bits_dictionary = sim(QuditsInSeq, TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit * 1e9,
+                                      IL_IM, PHI_IM, DISCRETIZATION, 0, LASER_POWER, sequence, NDim)
+
+    OpticalSignal = np.empty(int((PeriodQudit * 1e9*KeySize)/DISCRETIZATION))
+    for bits in range(KeySize):
+        OpticalSignal[bits*SamplesQudit:(bits+1)*SamplesQudit] = np.array(bits_dictionary[bits].get_power())
+
+    CorrectComplexPredictions, _, _ = PD.predict(
+        OpticalSignal, raw_sequence, KeySize,
+        AllowErrorCorrection=False, CorrectionDegree=1,
+        ForcePrediction=False, AllowMistakes=False)
+
+    if CorrectComplexPredictions is None:
+        raise ValueError("Could not find key")
+    return CorrectComplexPredictions
 
 
 def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
                                 IL_IM,PHI_IM,DISCRETIZATION, LASER_POWER, SinglePassDiscernibility, Initial_Key_Size,
                                 Final_Key_Size):
     
-    print("Simulating information leakage for nu = ",TRoundtrip)
-    if SinglePassDiscernibility:
-        print("Single Pass Discernibility regime")
-    else:
-        print("No Attenuation Discernibility regime")
     # =============================================================================
     # ============================ MEMORY ALLOCATION =============================
     # =============================================================================
@@ -26,12 +47,11 @@ def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, 
     
     PossibleQuditValues = [i for i in range(0,NDim)]
     print("PossibleQuditValues = ",PossibleQuditValues)
-    
     seqs = list(it.product(PossibleQuditValues,repeat = NQuditInfluence)) # All different NDim-bit sequences that may lead to different patterns
     Nseqs = len(seqs)
     
     if SinglePassDiscernibility:
-        ER = 8
+        ER = 8  # The ER values corresponding to different backreflections apply to the experimental parameters of the setup in the article. If those have been changed, please update these accordigly
     else:
         ER = 30
 
@@ -73,82 +93,72 @@ def expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, 
     # =============================================================================
     AveragePredictions = {} #Will store average prediction for each key size
     
-    for i in range(Initial_Key_Size,Final_Key_Size):
+    
+    for i in range(Initial_Key_Size, Final_Key_Size):
         KeySize = i
-        PossibleSequences = it.product(PossibleQuditValues, repeat = KeySize)  #Number of possible sequences with KeySize number of qudits
+        PossibleSequences = list(it.product(PossibleQuditValues, repeat=KeySize))
+        N_AddedSequences = NQuditInfluence - 1 + NQuditSkip
         
-        N_AddedSequences =  NQuditInfluence -1 + NQuditSkip
-        TotalPrediction_KeySize = NDim**KeySize * (NDim ** N_AddedSequences)  #Total number of optical signals which are predicted in order to calculate the final average prediction
-        Predictions_KeySize = 0 #Will output the total number of guessed qudits for this key size
-        
-        print("Key size ",KeySize," - predicting ",TotalPrediction_KeySize," optical pulses.")
+        all_added_sequences = list(it.product(PossibleQuditValues, repeat=N_AddedSequences))
+        TotalPrediction_KeySize = len(PossibleSequences) * len(all_added_sequences)
+        print(f"Key size {KeySize} - predicting {TotalPrediction_KeySize} optical pulses.")
     
-        # P_acc = [0 for i in range(NDim**KeySize)]
-        # p = 0;
+        # Build list of tasks
+        args_list = []
         for combination in PossibleSequences:
-            raw_sequence = list(combination)  #sequence for which we want to calculate the prediction result
-            
-            print("-----------------")
-            print("Guessing sequence",raw_sequence)
-            
-            all_added_sequences = it.product(PossibleQuditValues, repeat = N_AddedSequences) # Qudit sequences after the raw_sequence which affect its prediction result
-
             for added_sequence in all_added_sequences:
-                sequence = raw_sequence + list(added_sequence)
-                # print("- Subsequence",sequence)
-                
-                QuditsInSeq = len(sequence)
-                
-                bit_string, bits_dictionary = sim(QuditsInSeq,TRoundtrip,VPI_IM,VPP_IM,VBIAS_IM,ER,PeriodQudit * 1e9,
-                                                  IL_IM,PHI_IM,DISCRETIZATION,0,LASER_POWER,sequence,NDim)
-                
-                OpticalSignal = np.empty(int((PeriodQudit * 1e9*KeySize)/DISCRETIZATION))
-            
-                for bits in range(KeySize):
-                    OpticalSignal[bits*SamplesQudit:(bits+1)*SamplesQudit] =  np.array(bits_dictionary[bits].get_power())
-                
-                # ========================== COMPLEX PREDICTION ================================            
-                CorrectComplexPredictions, ResultingOptions, KeyAccuracy = PD.predict(OpticalSignal, raw_sequence, KeySize,
-                                                                               AllowErrorCorrection = False, CorrectionDegree = 1,
-                                                                               ForcePrediction = False, AllowMistakes = False)
-                
-                if CorrectComplexPredictions == None:
-                    raise ValueError("Could not find key")
-                else:
-                    Predictions_KeySize += CorrectComplexPredictions
-                    print(sequence,"-  N_Guessed = ",CorrectComplexPredictions)
-            
-            # P_acc[p] = P_acc[p]/(NDim ** N_AddedSequences)
-            # p +=1                    
-
-        AveragePredictions[KeySize] = Predictions_KeySize/(TotalPrediction_KeySize * KeySize)
-        print("AveragePredictions[",KeySize,"] = ",AveragePredictions[KeySize])
-                    
-    return AveragePredictions
+                args_list.append((
+                    list(combination), added_sequence,
+                    TRoundtrip, VPI_IM, VPP_IM, VBIAS_IM, ER, PeriodQudit,
+                    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, NDim, KeySize, SamplesQudit, PD
+                ))
     
+        # Parallel execution
+        with Pool(cpu_count()) as pool:
+            results = list(tqdm(pool.imap_unordered(simulate_and_predict, args_list), total=len(args_list)))
+    
+        Predictions_KeySize = sum(results)
+    
+        AveragePredictions[KeySize] = Predictions_KeySize / (TotalPrediction_KeySize * KeySize)
+        print("Average Prediction Probability = ",AveragePredictions[KeySize])
+        
+    return AveragePredictions
 
-# =============================================================================
-# ========================= SIMULATION PARAMETERS =============================
-# =============================================================================
+# -----------------------------------------------------------------------------
+# Main script entry point
+# -----------------------------------------------------------------------------
+if __name__ == "__main__":
+    NDim = 4
+    TRoundtrip_i = 1 # time it takes for pulses to return to IM, in units of pulse period
+    TRoundtrip_f = 8.5 # time it takes for pulses to return to IM, in units of pulse period
+    
+    DISCRETIZATION = 1
+    PeriodQudit = 28e-9
+    SamplesQudit = int(PeriodQudit * 1e9/ DISCRETIZATION)
+    
+    Initial_Key_Size = 1
+    Final_Key_Size = 8  # if you only want size 7, set Final=8 (because range is exclusive at the end)
+    HighExtinctionRatio = True #choose which type of back-reflections Eve is capable of detecting 
+    
+    t = TRoundtrip_i
+    while t < TRoundtrip_f:
+        print("Calculating average prediction values for nu = ",t)
+    
+        AveragePredictions = expected_value_for_key_size(
+            NDim, t, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
+            IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, SinglePassDiscernibility,
+            Initial_Key_Size, Final_Key_Size
+        )
 
-NDim = 4 #dimension of the qudits
+        print("\nDone! Average predictions per key size:")
+        print(AveragePredictions)
+    
+        with open("AveragePredictions_SP_nu="+str(t)+".pkl", "wb") as f:
+            pickle.dump(AveragePredictions, f)
 
-TRoundtrip = 4 # normalized roundtrip delay. Time it takes for the pulses to go from the IM back to the IM again in units of pulse period
-
-PeriodQudit = 28e-9 #Period of a single NDim-bit
-SamplesQudit = int(PeriodQudit * FSAMP) # Number of signal samples corresponding to a single NDim-bit
-
-Initial_Key_Size = 1 #Smallest number of key size considered (included)
-Final_Key_Size = 3 #Largest number of key size considered (excluded)
-
-SinglePassDiscernibility = False
-
-AveragePredictions = expected_value_for_key_size(NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
-                                IL_IM,PHI_IM,DISCRETIZATION, LASER_POWER, SinglePassDiscernibility, Initial_Key_Size,
-                                Final_Key_Size)
-
-print("Average Predictions: ", AveragePredictions)
-
+        print("Saved AveragePredictions to AveragePredictions.pkl")
+        
+        t+=0.5
 
 
 
@@ -180,5 +190,6 @@ print("Average Predictions: ", AveragePredictions)
     
     
     
+
 
 
