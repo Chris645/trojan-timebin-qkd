@@ -1,9 +1,10 @@
 # =============================================================================
 # ========================= Experimental parameters ===========================
 # =============================================================================
+# ---PHOTORECEIVER---
 CONVERSION_GAIN = 19  #V/W. Conversion Gain of the photoreceiver
-IL_CIRC = 4 #dB. Port-to-port Insertion Loss of the Circulators
 
+# ---INPUT PROBE-SIGNAL---
 LASER_POWER = 20e-3 #W. Probe light initial power.
 
 # ---LOSSES---
@@ -25,6 +26,7 @@ INTERNAL_NOISE_STD = 1e-3
 
 
     
+
 
 
 
