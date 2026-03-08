@@ -2,14 +2,14 @@ from sim_classes import event
 from sim_classes import qudit
 from sim_classes import cap
 from sim_classes import IM
-from config import CONVERSION_GAIN, LOSSATINSERTION, REFLECTIONLOSS
+from config import CONVERSION_GAIN, LOSSATINSERTION, REFLECTIONLOSS, OTHERLOSS
 import random
 
 
-def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,laser_power,input_bitstr=[],NDim=4):
+def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,laser_power,input_bitstr=None,NDim=4):
     
     #Create a random bit string in case the user hasn't inputted one
-    if input_bitstr != []:
+    if input_bitstr is not None:
         bit_string = input_bitstr
         N_bits = len(input_bitstr)
     else:
@@ -41,7 +41,7 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
             
             c.addE(event(cT + T,"Emit Bit",-1))
 
-            power_inserted = laser_power**10**(-LOSSATINSERTION/10)
+            power_inserted = laser_power * 10**(-LOSSATINSERTION/10)
             b = qudit(T,discretization,cT,power_inserted)
 
             c.addE(event(cT, 'First Enter IM',b))
@@ -97,5 +97,6 @@ def sim(N_bits,troundtrip,Vpi,Vpp,Vbias,A,T,IL,phi,discretization,initial_time,l
 
 
           
+
 
 
