@@ -8,7 +8,7 @@ from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT
 import numpy as np
 from sim import sim
 from prediction import prediction
-from utils import get_correlation_parameters, find_baseline
+from utils import get_correlation_parameters, find_baseline, ER_bckr_type2
 import itertools as it
 from multiprocessing import Pool, cpu_count
 from tqdm import tqdm
@@ -81,9 +81,9 @@ def expected_value_for_key_size(
     ER_HighER = ER_bckr_type2(LASER_POWER, TOTAL_LOSS, VOLTAGE_ERROR, SNR)
 
     if HighExtinctionRatio:
-        ER = ER_HigherER + 1 #increase 1dB to be comfortably above the separation line
+        ER = ER_HighER + 1 #increase 1dB to be comfortably above the separation line
     else:
-        ER = ER_HigherR - 1 #dencrease 1dB to be comfortably below the separation line
+        ER = ER_HighER - 1 #dencrease 1dB to be comfortably below the separation line
     
     # =============================================================================
     # ============================== SIMULATION ==================================
@@ -121,7 +121,7 @@ def expected_value_for_key_size(
     else:
         SimulatedOpticalPulses[:] = np.array(list(pattern.values()))
 
-    if SinglePassDiscernibility:
+    if not HighExtinctionRatio:
         ResolutionThreshold = find_baseline(pattern, percentile=10)
     else:
         ResolutionThreshold = 0.0014
