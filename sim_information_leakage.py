@@ -4,7 +4,7 @@
 # the dimension of the qubits (2 or 4) and the key sizes below
 # =============================================================================
 
-from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER
+from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT_INSERTION, REFLECTION_LOSS, OTHER_LOSS
 import numpy as np
 from sim import sim
 from prediction import prediction
@@ -59,7 +59,7 @@ def simulate_and_predict(args):
 
 def expected_value_for_key_size(
     NDim, TRoundtrip, SamplesQudit, VPI_IM, VPP_IM, VBIAS_IM, PeriodQudit,
-    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, SinglePassDiscernibility,
+    IL_IM, PHI_IM, DISCRETIZATION, LASER_POWER, HighExtinctionRatio,
     Initial_Key_Size, Final_Key_Size
 ):
 
@@ -77,6 +77,8 @@ def expected_value_for_key_size(
     seqs = list(it.product(PossibleQuditValues, repeat=NQuditInfluence))
     Nseqs = len(seqs)
 
+    TOTAL_LOSS = LOSS_AT_INSERTION + REFLECTION_LOSS + OTHER_LOSS + 2*IL_IM
+    
     if SinglePassDiscernibility:
         ER = 8
     else:
@@ -191,7 +193,7 @@ if __name__ == "__main__":
     Initial_Key_Size = 1
     Final_Key_Size = 8
 
-    HighExtinctionRatio = True
+    HighExtinctionRatio = True  # Analyse the results for when type-2 backreflections aren't/are detectable
 
     t = TRoundtrip_i
 
@@ -254,6 +256,7 @@ if __name__ == "__main__":
     
     
     
+
 
 
 
