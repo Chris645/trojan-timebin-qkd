@@ -89,7 +89,7 @@ def sim(
 
         elif kind == "Detect":
             OP_before = qudit.get_power()
-            OP_after = OP_before * 10 ** (-OTHER_LOSS / 10)
+            OP_after = OP_before * 10 ** (-(OTHER_LOSS+LOSS_AT_INSERTION)/ 10)
             OP_volts = OP_after * CONVERSION_GAIN
             qudit.set_power(OP_volts)
 

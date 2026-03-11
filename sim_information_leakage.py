@@ -4,7 +4,7 @@
 # the dimension of the qubits (2 or 4) and the key sizes below
 # =============================================================================
 
-from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT_INSERTION, REFLECTION_LOSS, OTHER_LOSS, VOLTAGE_ERROR, SNR
+from config import VPI_IM, VPP_IM, PHI_IM, VBIAS_IM, IL_IM, LASER_POWER, LOSS_AT_INSERTION, REFLECTION_LOSS, OTHER_LOSS, NOISE_FLOOR, SNR, CONVERSION_GAIN
 import numpy as np
 from sim import sim
 from prediction import prediction
@@ -77,13 +77,16 @@ def expected_value_for_key_size(
     seqs = list(it.product(PossibleQuditValues, repeat=NQuditInfluence))
     Nseqs = len(seqs)
 
-    TOTAL_LOSS = LOSS_AT_INSERTION + REFLECTION_LOSS + OTHER_LOSS + 2*IL_IM
-    ER_HighER = ER_bckr_type2(LASER_POWER, TOTAL_LOSS, VOLTAGE_ERROR, SNR)
+    TOTAL_LOSS = LOSS_AT_INSERTION*2 + REFLECTION_LOSS + OTHER_LOSS + 2*IL_IM
+    ER_HighER = ER_bckr_type2(LASER_POWER, TOTAL_LOSS, NOISE_FLOOR, SNR, CONVERSION_GAIN)
+
+    print("ER separation line for type-2 backreflections = ", ER_HighER, "dB")
 
     if HighExtinctionRatio:
         ER = ER_HighER + 1 #increase 1dB to be comfortably above the separation line
     else:
-        ER = ER_HighER - 1 #dencrease 1dB to be comfortably below the separation line
+        ER = ER_HighER - 1 #decrease 1dB to be comfortably below the separation line
+
     
     # =============================================================================
     # ============================== SIMULATION ==================================
@@ -121,10 +124,7 @@ def expected_value_for_key_size(
     else:
         SimulatedOpticalPulses[:] = np.array(list(pattern.values()))
 
-    if not HighExtinctionRatio:
-        ResolutionThreshold = find_baseline(pattern, percentile=10)
-    else:
-        ResolutionThreshold = 0.0014
+    ResolutionThreshold = NOISE_FLOOR * SNR 
 
     PD = prediction(
         NDim,
@@ -183,18 +183,24 @@ def expected_value_for_key_size(
 # -----------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    NDim = 4
-    TRoundtrip_i = 1
-    TRoundtrip_f = 8.5
+    NDim = 4 # Dimension of the qubits (2 or 4)
+
+    TRoundtrip_i = 8.5
+    TRoundtrip_f = 9
 
     DISCRETIZATION = 1
     PeriodQudit = 28e-9
     SamplesQudit = int(PeriodQudit * 1e9 / DISCRETIZATION)
 
     Initial_Key_Size = 1
-    Final_Key_Size = 8
+    Final_Key_Size = 8 #exclusive
 
-    HighExtinctionRatio = True  # Analyse the results for when type-2 backreflections aren't/are detectable
+    HighExtinctionRatio = True  # Analyse the results for when type-2 backreflections are/aren't detectable
+
+    if HighExtinctionRatio:
+        name_file = "AveragePredictions_HighER_nu="
+    else:
+        name_file = "AveragePredictions_LowER_nu=" 
 
     t = TRoundtrip_i
 
@@ -222,10 +228,10 @@ if __name__ == "__main__":
         print("\nDone! Average predictions per key size:")
         print(AveragePredictions)
 
-        with open("AveragePredictions_SP_nu=" + str(t) + ".pkl", "wb") as f:
+        with open(name_file + str(t) + "NDim" + str(NDim) + ".pkl", "wb") as f:
             pickle.dump(AveragePredictions, f)
 
-        print("Saved AveragePredictions to AveragePredictions.pkl")
+        print("Saved AveragePredictions to " + name_file + str(t) + "NDim" + str(NDim) + ".pkl")
 
         t += 0.5
 
