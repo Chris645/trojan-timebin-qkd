@@ -119,7 +119,7 @@ Results are saved as Python pickle files for further analysis. You can load and 
 
 If you use this code in your research, please cite the original paper:
 
-> Lopes da Costa, B., Spiess, C., Burger, K., Melo Luna, C. A., & Steinlechner, F. (Year). Trojan-horse attack on high-dimensional time-bin quantum key distribution. *Journal Name*, Volume(Issue), Page-Page.
+> Lopes da Costa, B., Burger, K., Melo Luna, C. A., Steinlechner, F. and Spiess, C. (Year). Trojan-horse attack on high-dimensional time-bin quantum key distribution. *Journal Name*, Volume(Issue), Page-Page.
 
 ## License
 
